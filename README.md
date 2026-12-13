@@ -21,3 +21,46 @@ zera agent przenosi się do punktu startowego i rozpoczyna się kolejny epizod.
 AKTUALNY STAN PRAC:
 
 Zostały zrealizowane pierwsze 3 rozdziały raportu ("Informacje podstawowe", "Temat i cel projektu" oraz  "Formalizacja problemu RL/MDP")
+
+## Podstawowe środowisko
+
+Moduł `src/environment.py` zawiera statyczną planszę 15x15. Pizzeria znajduje się
+w polu `(7, 7)`, a czterej klienci w stałych polach `(0, 7)`, `(7, 14)`,
+`(14, 7)` i `(7, 0)`. Budynki tworzą nieruchome bloki, których nie można
+przekroczyć. Współrzędne są zapisane jako `(wiersz, kolumna)`.
+
+Kurier zaczyna w pizzerii. `GridEnvironment.step(Action.RIGHT)` wykonuje jeden
+ruch i zwraca `True`, jeśli kurier przeszedł na sąsiednie pole; zwraca `False`,
+gdy ruch blokuje budynek lub krawędź planszy. `reset()` ustawia kuriera z
+powrotem w pizzerii, a `render()` zwraca tekstową mapę. Nagrody, energia,
+zamówienia i zakończenie epizodu nie są jeszcze zaimplementowane.
+
+### Wizualizacja
+
+Graficzny podgląd planszy jest dostępny w `results/grid_environment.svg`.
+Można go odtworzyć bez instalowania dodatkowych bibliotek:
+
+```powershell
+python src\visualize.py
+```
+
+W VS Code można uruchomić tę komendę bez otwartego pliku: wybierz
+`Terminal > Run Task... > Generate grid visualization`. Analogicznie testy
+uruchom przez `Terminal > Run Task... > Run environment tests`. Zadania używają
+interpretera wybranego dla workspace, więc nie odwołują się do zmiennej `${file}`.
+
+Wizualizacja pokazuje budynki, klientów C1–C4, pizzerię oraz początkową pozycję
+kuriera. Położenie agenta jest pobierane z bieżącego stanu środowiska.
+
+### Planowanie dostaw
+
+Docelowo RL będzie wybierać kolejnego klienta do obsłużenia, a A* wyznaczy
+trasę kuriera do wskazanego klienta z uwzględnieniem budynków. Te algorytmy
+nie są jeszcze zaimplementowane; obecne środowisko udostępnia planszę i
+podstawowe ruchy.
+
+Testy można uruchomić z katalogu repozytorium poleceniem:
+
+```powershell
+python -m unittest discover -s tests
+```
