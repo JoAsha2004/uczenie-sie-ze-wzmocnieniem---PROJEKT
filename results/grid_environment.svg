@@ -160,6 +160,8 @@ text { font-family: "Segoe UI", Arial, sans-serif; }
 <rect x="328" y="352" width="42" height="42" fill="#475467" stroke="#cbd5e1" stroke-width="1"/>
 <path d="M336 360l26 26m0 -26l-26 26" stroke="#667085" stroke-width="1"/>
 <rect x="370" y="352" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="391" cy="373" r="11" fill="#12b76a"/>
+<text class="marker" x="391" y="373">G</text>
 <rect x="412" y="352" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
 <rect x="454" y="352" width="42" height="42" fill="#475467" stroke="#cbd5e1" stroke-width="1"/>
 <path d="M462 360l26 26m0 -26l-26 26" stroke="#667085" stroke-width="1"/>
@@ -181,12 +183,16 @@ text { font-family: "Segoe UI", Arial, sans-serif; }
 <rect x="244" y="394" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
 <rect x="286" y="394" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
 <rect x="328" y="394" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="349" cy="415" r="11" fill="#12b76a"/>
+<text class="marker" x="349" y="415">G</text>
 <rect x="370" y="394" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
 <circle cx="383" cy="415" r="11" fill="#d92d20"/>
 <text class="marker" x="383" y="415">P</text>
 <circle cx="399" cy="415" r="11" fill="#f79009"/>
 <text class="marker" x="399" y="415">K</text>
 <rect x="412" y="394" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="433" cy="415" r="11" fill="#12b76a"/>
+<text class="marker" x="433" y="415">G</text>
 <rect x="454" y="394" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
 <rect x="496" y="394" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
 <rect x="538" y="394" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
@@ -204,6 +210,8 @@ text { font-family: "Segoe UI", Arial, sans-serif; }
 <rect x="286" y="436" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
 <rect x="328" y="436" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
 <rect x="370" y="436" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="391" cy="457" r="11" fill="#12b76a"/>
+<text class="marker" x="391" y="457">G</text>
 <rect x="412" y="436" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
 <rect x="454" y="436" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
 <rect x="496" y="436" width="42" height="42" fill="#f2f7fa" stroke="#cbd5e1" stroke-width="1"/>
@@ -349,4 +357,6 @@ text { font-family: "Segoe UI", Arial, sans-serif; }
 <text class="legend" x="341" y="782">pizzeria</text>
 <circle cx="442" cy="777" r="9" fill="#f79009"/>
 <text class="legend" x="459" y="782">kurier</text>
+<circle cx="551" cy="777" r="9" fill="#12b76a"/>
+<text class="legend" x="568" y="782">brama (G otwarta, X zamknięta)</text>
 </svg>

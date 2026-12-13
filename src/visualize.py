@@ -3,7 +3,12 @@
 import argparse
 from pathlib import Path
 
-from environment import GRID_SIZE, GridEnvironment
+if __package__ in (None, ""):
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.environment import GATE_POSITIONS, GRID_SIZE, GridEnvironment
 
 CELL_SIZE = 42
 GRID_LEFT = 76
@@ -69,6 +74,19 @@ def render_environment_svg(environment: GridEnvironment) -> str:
 
             center_x = x + CELL_SIZE / 2
             center_y = y + CELL_SIZE / 2
+            if position in GATE_POSITIONS:
+                is_open = environment.gate_status[position] == "open"
+                gate_fill = "#12b76a" if is_open else "#d92d20"
+                gate_symbol = "G" if is_open else "X"
+                parts.extend(
+                    [
+                        f'<circle cx="{center_x:g}" cy="{center_y:g}" r="11" '
+                        f'fill="{gate_fill}"/>',
+                        f'<text class="marker" x="{center_x:g}" '
+                        f'y="{center_y:g}">{gate_symbol}</text>',
+                    ]
+                )
+
             if position in environment.customers:
                 customer_number = environment.customers.index(position) + 1
                 parts.extend(
@@ -121,6 +139,10 @@ def render_environment_svg(environment: GridEnvironment) -> str:
             'fill="#f79009"/>',
             f'<text class="legend" x="{GRID_LEFT + 383}" y="{legend_y + 14}">'
             "kurier</text>",
+            f'<circle cx="{GRID_LEFT + 475}" cy="{legend_y + 9}" r="9" '
+            'fill="#12b76a"/>',
+            f'<text class="legend" x="{GRID_LEFT + 492}" y="{legend_y + 14}">'
+            "brama (G otwarta, X zamknięta)</text>",
             "</svg>",
         ]
     )

@@ -1,8 +1,10 @@
 """Static 15x15 city grid for the pizza courier environment."""
 
 from enum import Enum
+from typing import Literal
 
 Position = tuple[int, int]
+GateStatus = Literal["open", "closed"]
 
 GRID_SIZE = 15
 PIZZERIA_POSITION: Position = (7, 7)
@@ -12,6 +14,8 @@ CUSTOMER_POSITIONS: tuple[Position, ...] = (
     (14, 7),
     (7, 0),
 )
+GATE_POSITIONS: tuple[Position, ...] = ((6, 7), (7, 8), (8, 7), (7, 6))
+GATE_MAX_USES: dict[Position, int] = {position: 2 for position in GATE_POSITIONS}
 
 BUILDING_POSITIONS = frozenset(
     (row, column)
@@ -37,10 +41,14 @@ _ACTION_DELTAS: dict[Action, Position] = {
 
 
 class GridEnvironment:
-    """A deterministic grid with fixed buildings, customers, and pizzeria."""
+    """A deterministic grid with fixed landmarks, buildings, and episode gates."""
 
     def __init__(self) -> None:
         self._position = PIZZERIA_POSITION
+        self.gate_usage = {position: 0 for position in GATE_POSITIONS}
+        self.gate_status: dict[Position, GateStatus] = {
+            position: "open" for position in GATE_POSITIONS
+        }
 
     @property
     def position(self) -> Position:
@@ -58,13 +66,29 @@ class GridEnvironment:
     def pizzeria(self) -> Position:
         return PIZZERIA_POSITION
 
+    @property
+    def gates(self) -> tuple[Position, ...]:
+        return GATE_POSITIONS
+
+    @property
+    def blocked_cells(self) -> frozenset[Position]:
+        closed_gates = {
+            position
+            for position, status in self.gate_status.items()
+            if status == "closed"
+        }
+        return BUILDING_POSITIONS | closed_gates
+
     def reset(self) -> Position:
-        """Return the courier to the pizzeria and return its position."""
+        """Start a new episode and return the courier to the pizzeria."""
         self._position = PIZZERIA_POSITION
+        for position in GATE_POSITIONS:
+            self.gate_usage[position] = 0
+            self.gate_status[position] = "open"
         return self._position
 
     def step(self, action: Action) -> bool:
-        """Move one cell; return False when blocked by a wall or building."""
+        """Move one cell; return False when blocked by a wall, building, or gate."""
         if not isinstance(action, Action):
             raise TypeError("action must be an Action")
 
@@ -72,14 +96,22 @@ class GridEnvironment:
         row, column = self._position
         destination = (row + row_delta, column + column_delta)
 
-        if not self._is_in_bounds(destination) or destination in BUILDING_POSITIONS:
+        if (
+            not self._is_in_bounds(destination)
+            or destination in BUILDING_POSITIONS
+            or self.gate_status.get(destination) == "closed"
+        ):
             return False
 
         self._position = destination
+        if destination in self.gate_usage:
+            self.gate_usage[destination] += 1
+            if self.gate_usage[destination] > GATE_MAX_USES[destination]:
+                self.gate_status[destination] = "closed"
         return True
 
     def render(self) -> str:
-        """Return a text map: A courier, P pizzeria, C customer, # building."""
+        """Return a text map: A courier, P pizzeria, C customer, G/X gate."""
         rows: list[str] = []
         for row in range(GRID_SIZE):
             symbols: list[str] = []
@@ -93,6 +125,8 @@ class GridEnvironment:
                     symbol = "C"
                 elif position in BUILDING_POSITIONS:
                     symbol = "#"
+                elif position in self.gate_usage:
+                    symbol = "G" if self.gate_status[position] == "open" else "X"
                 else:
                     symbol = "."
                 symbols.append(symbol)
