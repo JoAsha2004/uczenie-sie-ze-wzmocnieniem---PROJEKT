@@ -11,6 +11,7 @@ from src.environment import (
     GridEnvironment,
 )
 from src.courier_env import CourierEnv
+from src.baseline_agent import GreedyCourierAgent
 from src.pathfinding import astar_search
 from src.visualize import render_environment_svg
 
@@ -200,6 +201,26 @@ class GridEnvironmentTests(unittest.TestCase):
         self.assertFalse(terminated)
         self.assertTrue(truncated)
         self.assertEqual(info["steps"], 1)
+
+    def test_greedy_agent_completes_courier_episode(self) -> None:
+        courier = CourierEnv(max_energy=100, tip_decay=0.1)
+        agent = GreedyCourierAgent()
+        courier.reset(seed=11)
+
+        terminated = False
+        truncated = False
+        info = {}
+        for _ in range(20):
+            _, _, terminated, truncated, info = courier.step(
+                agent.select_action(courier)
+            )
+            if terminated or truncated:
+                break
+
+        self.assertTrue(terminated)
+        self.assertFalse(truncated)
+        self.assertEqual(info["position"], PIZZERIA_POSITION)
+        self.assertEqual(info["order_status"], (1, 1, 1, 1))
 
     def test_svg_visualization_is_valid_and_contains_grid_landmarks(self) -> None:
         import xml.etree.ElementTree as ET

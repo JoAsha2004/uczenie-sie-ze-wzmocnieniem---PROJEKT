@@ -1,0 +1,22 @@
+{
+  "baseline": {
+    "mean_reward": 121.29999999999986,
+    "delivery_rate": 1.0,
+    "return_rate": 1.0,
+    "mean_steps": 52.0
+  },
+  "ppo": {
+    "mean_reward": 121.29999999999986,
+    "delivery_rate": 1.0,
+    "return_rate": 1.0,
+    "mean_steps": 52.0
+  },
+  "hyperparameters": {
+    "learning_rate": 0.0003,
+    "gamma": 0.99,
+    "n_steps": 1024,
+    "batch_size": 64,
+    "total_timesteps": 50000,
+    "seed": 42
+  }
+}
