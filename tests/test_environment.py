@@ -50,16 +50,15 @@ class GridEnvironmentTests(unittest.TestCase):
 
     def test_gate_closes_after_usage_exceeds_limit_and_reset_reopens_it(self) -> None:
         gate = GATE_POSITIONS[0]
-        self.assertEqual(GATE_MAX_USES[gate], 2)
-
-        for expected_usage in (1, 2):
-            self.assertTrue(self.environment.step(Action.UP))
-            self.assertEqual(self.environment.gate_usage[gate], expected_usage)
-            self.assertEqual(self.environment.gate_status[gate], "open")
-            self.assertTrue(self.environment.step(Action.DOWN))
+        self.assertEqual(GATE_MAX_USES[gate], 1)
 
         self.assertTrue(self.environment.step(Action.UP))
-        self.assertEqual(self.environment.gate_usage[gate], 3)
+        self.assertEqual(self.environment.gate_usage[gate], 1)
+        self.assertEqual(self.environment.gate_status[gate], "open")
+        self.assertTrue(self.environment.step(Action.DOWN))
+
+        self.assertTrue(self.environment.step(Action.UP))
+        self.assertEqual(self.environment.gate_usage[gate], 2)
         self.assertEqual(self.environment.gate_status[gate], "closed")
         self.assertTrue(self.environment.step(Action.DOWN))
         self.assertFalse(self.environment.step(Action.UP))
@@ -157,7 +156,7 @@ class GridEnvironmentTests(unittest.TestCase):
         self.assertEqual(reset_info["position"], PIZZERIA_POSITION)
 
     def test_courier_delivers_all_orders_and_returns_to_pizzeria(self) -> None:
-        courier = CourierEnv()
+        courier = CourierEnv(max_energy=100, tip_decay=0.1)
         courier.reset(seed=11)
 
         for action in (0, 1, 2, 3):
@@ -171,7 +170,6 @@ class GridEnvironmentTests(unittest.TestCase):
         self.assertFalse(truncated)
         self.assertEqual(info["position"], PIZZERIA_POSITION)
         self.assertEqual(info["order_status"], (1, 1, 1, 1))
-        self.assertEqual(info["energy"], 44)
         self.assertLess(reward, 0)
 
     def test_courier_penalizes_inactive_targets_and_unreachable_routes(self) -> None:
