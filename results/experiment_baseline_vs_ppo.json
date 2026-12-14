@@ -1,12 +1,12 @@
 {
   "baseline": {
-    "mean_reward": 121.29999999999986,
+    "mean_reward": 121.3,
     "delivery_rate": 1.0,
     "return_rate": 1.0,
     "mean_steps": 52.0
   },
   "ppo": {
-    "mean_reward": 121.29999999999986,
+    "mean_reward": 121.3,
     "delivery_rate": 1.0,
     "return_rate": 1.0,
     "mean_steps": 52.0
