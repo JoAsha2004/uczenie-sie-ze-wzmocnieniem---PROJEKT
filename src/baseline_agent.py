@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from src.courier_env import CourierEnv
-from src.environment import CUSTOMER_POSITIONS, GRID_SIZE
+from src.environment import CUSTOMER_POSITIONS, GRID_SIZE, PIZZERIA_POSITION
 from src.pathfinding import astar_search
 
 
