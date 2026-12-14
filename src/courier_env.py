@@ -40,9 +40,9 @@ class CourierEnv(gym.Env[NDArray[np.float32], int]):
 
     def __init__(
         self,
-        max_energy: int = 100,
+        max_energy: int = 55,
         max_steps: int = 150,
-        tip_decay: float = 0.1,
+        tip_decay: float = 0.25,
         initial_tip: float | None = None,
         render_mode: str | None = None,
     ) -> None:
@@ -68,9 +68,12 @@ class CourierEnv(gym.Env[NDArray[np.float32], int]):
         self.action_space = spaces.Discrete(len(CUSTOMER_POSITIONS) + 1)
 
         default_tips = [
-            5.0
-            + abs(PIZZERIA_POSITION[0] - customer[0])
-            + abs(PIZZERIA_POSITION[1] - customer[1])
+            4.0
+            + 1.5
+            * (
+                abs(PIZZERIA_POSITION[0] - customer[0])
+                + abs(PIZZERIA_POSITION[1] - customer[1])
+            )
             for customer in CUSTOMER_POSITIONS
         ]
         if initial_tip is not None:
@@ -206,14 +209,12 @@ class CourierEnv(gym.Env[NDArray[np.float32], int]):
 
     def _termination_state(self) -> tuple[bool, bool]:
         no_active_orders = not np.any(self.order_status == 0)
-        all_delivered = bool(np.all(self.order_status == 1))
-        successful = (
-            no_active_orders
-            and all_delivered
-            and self.grid.position == PIZZERIA_POSITION
-        )
-        all_remaining_cancelled = no_active_orders and not all_delivered
-        return successful or all_remaining_cancelled, successful
+        any_delivered = bool(np.any(self.order_status == 1))
+        returned_to_base = self.grid.position == PIZZERIA_POSITION
+
+        successful = no_active_orders and any_delivered and returned_to_base
+        all_cancelled = no_active_orders and not any_delivered
+        return successful or all_cancelled, successful
 
     def _get_observation(self) -> NDArray[np.float32]:
         row, column = self.grid.position

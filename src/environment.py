@@ -9,13 +9,13 @@ GateStatus = Literal["open", "closed"]
 GRID_SIZE = 15
 PIZZERIA_POSITION: Position = (7, 7)
 CUSTOMER_POSITIONS: tuple[Position, ...] = (
-    (0, 7),
-    (7, 14),
-    (14, 7),
-    (7, 0),
+    (4, 7),   # dystans Manhattan = 3 (bliski)
+    (7, 13),  # dystans Manhattan = 6 (średni)
+    (14, 3),  # dystans Manhattan = 11 (daleki)
+    (0, 14),  # dystans Manhattan = 14 (bardzo daleki)
 )
 GATE_POSITIONS: tuple[Position, ...] = ((6, 7), (7, 8), (8, 7), (7, 6))
-GATE_MAX_USES: dict[Position, int] = {position: 2 for position in GATE_POSITIONS}
+GATE_MAX_USES: dict[Position, int] = {position: 1 for position in GATE_POSITIONS}
 
 BUILDING_POSITIONS = frozenset(
     (row, column)
