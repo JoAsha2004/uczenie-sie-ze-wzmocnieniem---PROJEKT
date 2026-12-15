@@ -22,7 +22,7 @@ Numer albumu & 177089 \\
 Kierunek/specjalność & Informatyka/ Sztuczna Inteligencja \\
 Tytuł projektu & "Planowanie trasy kuriera w dynamicznym środowisku miejskim z wykorzystaniem uczenia ze wzmocnieniem" \\
 Link do repozytorium & \url{https://github.com/JoAsha2004/uczenie-sie-ze-wzmocnieniem---PROJEKT} \\
-Data oddania & 15.11.2026 \\
+Data oddania & 18.12.2026 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -40,11 +40,11 @@ W przypadku gdy energia spadła do zera agent przenosi się do punktu startowego
 \subsection{Cel agenta}
 Zadaniem agenta jest zaplanowanie efektywną trasę od pizzerii do poszczególnych klientów oraz najkrótszą trasę powrotną od ostatniego klienta (co kończy epizod) do pizzerii, nie znając optymalnego rozwiązania, ale ucząc się na podstawie otrzymywanych nagród i kar. 
 Agent musi dostarczyć jak najwięcej zamówień i powrócić do pizzerii przed wyczerpaniem energii.
-Kurier dąży do uzyskania jak najwyższej łącznej nagrody, czyli sumy uzyskanych dochodów (stałe zapłaty + napiwki) pomniejszoną o połowę potencjalnego zarobku z utraconych zamówień. 
+Kurier dąży do uzyskania jak najwyższej łącznej nagrody, czyli sumy uzyskanych dochodów (stałe zapłaty + napiwki) pomniejszoną o kary za anulowane zamówienia oraz koszt przejazdu. 
 
 \subsection{Uzasadnienie zastosowania uczenia się ze wzmocnieniem}
 Uczenie się ze wzmocnieniem jest uzasadnione w przypadku tego projektu, ponieważ w dynamicznym środowisku gridowym nie ma wcześniej ustalonej optymalnej drogi, ale istnieje wiele potencjalnych tras, którymi agent może poruszać się aby osiągnąć wcześniej ustalony cel, a uczenie się przez eksplorację środowiska, sukcesy i porażki umożliwia znajdywanie jak najefektywniejszych tras w kolejnych epizodach. Najbliższy klient lub najwyższy bieżący napiwek nie musi prowadzić do największego zysku na końcu epizodu.
-Aby dotrzeć do celów agent podejmuje szereg kolejnych decyzji o kierunku ruchu zależnych od jego aktualnego położenia względem przeszkód i klientów.
+Aby dotrzeć do celów agent podejmuje szereg kolejnych decyzji o kolejności realizacji zleceń zależnych od jego aktualnego położenia względem przeszkód i klientów.
 Stan środowiska zmienia się w zależności od działań agenta. Przejazd przez określone pola zwiększa licznik wykorzystania przejścia, co przy zbyt często powtarzających się trasach doprowadza do permanentnego do końca epizodu zamknięcia przejazdu. Każdy ruch wiąże się ze spadkiem energii a także upływem czasu. Agent decyduje długoterminowo, które dostawy są priorytetowe - przyniosą największy dochód przy najmniejszym spadku energii, ale ich wybór wpływa na wydłużony czas oczekiwania pozostałych klientów, co skutkuje zmniejszeniem napiwku a nawet anulowaniem zamówienia. 
 
 
@@ -52,66 +52,79 @@ Stan środowiska zmienia się w zależności od działań agenta. Przejazd przez
 
 \subsection{Agent i środowisko}
 W tym projekcie agentem jest kurier, który sam wybiera kolejne ruchy nie znając optymalnej strategii i uczy się poprzez interakcję ze środowiskiem. 
+Model ma charakter hierarchiczny, w którym agent RL pełni rolę planisty wybierającego kolejność odwiedzenia poszczególnych pól na mapie. Z kolei algorytm A* jest odpowiedzialny za dotarcie z jednego punktu do drugiego na mapie oraz omijania przeszkód.
 Środowiskiem dla agenta jest plansza gridowa reprezentująca miasto, na której znajdują się pizzeria (punkt początkowy i końcowy), klienci (których musi odwiedzić, aby dostać zarobek i napiwek), przeszkody (budynki i zamykające się bramy) oraz ograniczony zasób energii. 
 Agent i środowisko oddziałują ze sobą w kolejnych krokach epizodu. Agent, obserwując aktualną sytuację, wybiera kolejny ruch, z kolei środowisko aktualizuje pozycję agenta, po czym zmniejsza jego energię, aktualizuje czas oczekiwania klientów, sprawdza warunki zamknięcia bram, zmienia stan i oblicza nagrodę.
-W pojedynczym kroku epizodu agent najpierw otrzymuje aktualny stan, potem wybiera akcję, a środowisko próbuje wykonać ruch, po czym pozycja agenta jest aktualizowana, energia się zmniejsza, zwiększa się czas dostawy, a napiwki klientów są aktualizowane. Następnie sprawdzane są warunki zamknięcia bram, nagroda jest wyznaczana i jest generowany nowy stan.
+W pojedynczym kroku epizodu agent wybiera cel, a trasa jest wyznaczana za pomocą algorytmu A*, następnie symuluje przejazd wzdłuż tej ścieżki przeliczając zużycie energii, zmniejszenie napiwków oraz zwiększając liczniki bram (jeśli trasa przez nie prowadziła). Na koniec środowisko zwraca nowy stan i zsumowaną nagrodę za dany przejazd.
 
 \subsection{Stan lub obserwacja}
 \begin{center}
 \begin{tabular}{p{0.30\textwidth}p{0.60\textwidth}}
 \toprule
-Składowa stanu/obserwacji & Znaczenie \\
-\midrule
+\textbf{Składowa stanu/obserwacji} & \textbf{Znaczenie} \\
+\bottomrule
 Pozycja kuriera (x,y) & Określa aktualne położenie agenta na planszy i umożliwia wybór kierunku dalszego ruchu \\
+\midrule
 Aktualna energia & Informuje o liczbie pozostałych jednostek energii dostępnych do wykonania dalszych ruchów \\
+\midrule
 Status zamówień (dostarczone / aktywne / anulowane) & Pozwala określić, które zamówienia zostały już dostarczone, a które nadal wymagają realizacji \\
+\midrule
 Stan bram (otwarta / zamknięta) & Określa dostępność poszczególnych przejazdów i wpływa na możliwość wyboru trasy \\
+\midrule
 Aktualna wartość napiwków & Informuje o potencjalnym zysku możliwym do uzyskania od poszczególnych klientów w danym momencie \\
-Licznik przejazdów przez bramę & Pozwala przewidzieć możliwość przyszłego zamknięcia przejazdu po przekroczeniu ustalonego limitu użyć \\
+\midrule
+Upływający czas & Liczba wykonanych kroków na planszy \\
+\midrule
+Aktualne dystanse A* & Dystanse z bieżącej pozycji kuriera do każdego z klientów i do pizzerii. \\
 \bottomrule
 \end{tabular}
 \end{center}
+Wartości w wektorze obserwacji są znormalizowane do przedziału [0, 1], a cały stan ma postać jednowymiarowego wektora o stałej długości.
 
 \subsection{Akcje}
 \begin{center}
 \begin{tabular}{p{0.30\textwidth}p{0.60\textwidth}}
 \toprule
-Akcja & Opis \\
+\textbf{Akcja} & \textbf{Opis} \\
+\bottomrule
+Wybór kolejnego klienta & Agent wybiera kolejny cel dostawy; Akcje 0, 1, 2, 3, ..., N-1 gdzie N to liczba klientów \\
 \midrule
-Góra & Agent porusza się o 1 kratkę w górę \\
-Dół & Agent porusza się o 1 kratkę w dół \\
-Lewo & Agent porusza się o 1 kratkę w lewo \\
-Prawo & Agent porusza się o 1 kratkę w prawo \\
+Powrót do pizzerii & Agent wraca do pizzerii (zakończenie trasy / epizodu)\\
 \bottomrule
 \end{tabular}
 \end{center}
-W przypadku gdy akcja powodowałaby wejście w budynek, zamkniętą bramę lub poza granice mapy, ruch jest niedozwolony, a agent pozostaje na aktualnym polu i traci energię jak w przypadku wykonania właściwego ruchu.
 
 \subsection{Funkcja nagrody}
 \begin{equation}
 r_t = \begin{cases}
-+20 & \text{dostarczenie zamówienia} \\
-+tip_i & \text{uzyskanie napiwku od klienta} \\
--0.1 & \text{wykonanie ruchu} \\
--2 & \text{próba wejścia w przeszkodę} \\
--10 & \text{utrata zamówienia} \\
--20 & \text{wyczerpanie energii przed zakończeniem epizodu}
++20 & \text{nagroda dostarczenie aktywnego zamówienia} \\
++tip_i & \text{nagroda w postaci aktualnego napiwku klienta w momencie doręczenia} \\
+-0.1 & \text{kara za każdy krok na ścieżce A* (koszt czasu i energii)} \\
+-10 & \text{kara za anulowane zamówienie w trakcie przejazdu (gdy jego napiwek spadnie poniżej 0)} \\
+-20 & \text{kara za wyczerpanie energii przed zakończeniem epizodu}\\
+-5 & \text{kara za wybór nieaktywnego celu lub celu bez dostępnej ścieżki A*}
 \end{cases}
 \end{equation}
 
 Funkcja nagrody została zaprojektowana w taki sposób, aby premiować realizację głównego celu zadania, czyli skuteczne dostarczanie zamówień przy jednoczesnym ograniczaniu czasu przejazdu i zużycia energii. Funkcja zawiera zarówno nagrody dodatnie związane z realizacją dostaw, jak i kary za działania utrudniające osiągnięcie celu. Dobrze zaprojektowana funkcja nagrody powinna premiować oczekiwany efekt działania, a nie konkretną strategię, którą agent ma stosować.
 \\Agent otrzymuje dodatnią nagrodę za dostarczenie zamówienia do klienta. Jest to główny sygnał sukcesu w środowisku. Dodatkowo agent otrzymuje premię równą aktualnej wartości napiwku klienta. Dzięki temu opłacalne staje się nie tylko dostarczenie zamówienia, ale również wykonanie dostawy możliwie szybko. Takie rozwiązanie zachęca agenta do planowania kolejności obsługi klientów oraz uwzględniania przyszłych konsekwencji własnych decyzji.
-\\Funkcja nagrody zawiera również kary. Każdy wykonany ruch powoduje naliczenie niewielkiej kary −0.1, pełniącej rolę kosztu kroku. Kara za krok zachęca agenta do wybierania krótszych i bardziej efektywnych tras oraz ogranicza ryzyko przypadkowego poruszania się po planszy bez realizowania celu. Wartość tej kary została dobrana tak, aby była istotnie mniejsza od nagrody za dostawę zamówienia i nie zniechęcała agenta do eksploracji środowiska.Dodatkowa kara −2 jest przyznawana za próbę wejścia w budynek, zamkniętą bramę lub poza granice planszy. Takie działanie nie zmienia pozycji agenta, ale powoduje stratę energii i pogarsza końcowy wynik epizodu. Kara ta ma zniechęcać do wykonywania niedozwolonych akcji.
-\\W środowisku występują zarówno ograniczenia twarde, jak i miękkie. Do ograniczeń twardych należą niemożność wejścia na pole zajęte przez budynek lub zamkniętą bramę oraz zakończenie epizodu po wyczerpaniu energii. Ograniczeniami miękkimi są natomiast koszt każdego ruchu, spadek wartości napiwków wraz z upływem czasu oraz utrata części potencjalnego zysku wynikająca z anulowania zamówienia.
-\\Przyjęta funkcja nagrody nie powinna zachęcać agenta do niepożądanego zachowania. Największe dodatnie nagrody są związane wyłącznie z realizacją dostaw, natomiast zwlekanie, wykonywanie zbędnych ruchów lub ignorowanie klientów prowadzi do stopniowego obniżania wyniku. Oznacza to, że maksymalizacja sumy nagród jest zgodna z rzeczywistym celem środowiska, którym jest obsłużenie możliwie największej liczby klientów przy zachowaniu wysokiego dochodu i racjonalnego zużycia energii. Należy jednak podkreślić, że przedstawione wartości nagród i kar mają charakter wstępny i mogą zostać skorygowane po przeprowadzeniu pierwszych eksperymentów.
+\\Funkcja nagrody zawiera również kary. Każdy wykonany ruch powoduje naliczenie niewielkiej kary −0.1, pełniącej rolę kosztu kroku. Kara za krok zachęca agenta do wybierania krótszych i bardziej efektywnych tras oraz ogranicza ryzyko przypadkowego poruszania się po planszy bez realizowania celu. Wartość tej kary została dobrana tak, aby była istotnie mniejsza od nagrody za dostawę zamówienia i nie zniechęcała agenta do eksploracji środowiska. Agent jest karany również za wybór nieaktywnego celu lub celu bez dostępnej ścieżki A*. Kara ta ma zniechęcać do wykonywania niedozwolonych akcji.
+\\W środowisku występują zarówno ograniczenia twarde, jak i miękkie. Do ograniczeń twardych należą niemożność wejścia na pole zajęte przez budynek lub zamkniętą bramę (co wymusza algorytm A* podczas wyznaczania trasy) oraz zakończenie epizodu po wyczerpaniu energii. Ograniczeniami miękkimi są natomiast koszt każdego ruchu, spadek wartości napiwków wraz z upływem czasu oraz utrata części potencjalnego zysku wynikająca z anulowania zamówienia.
+\\Przyjęta funkcja nagrody nie powinna zachęcać agenta do niepożądanego zachowania. Największe dodatnie nagrody są związane wyłącznie z realizacją dostaw, natomiast zwlekanie, wykonywanie zbędnych ruchów lub ignorowanie klientów prowadzi do stopniowego obniżania wyniku. Oznacza to, że maksymalizacja sumy nagród jest zgodna z rzeczywistym celem środowiska, którym jest obsłużenie możliwie największej liczby klientów przy zachowaniu wysokiego dochodu i racjonalnego zużycia energii.
 
 \subsection{Warunki zakończenia epizodu}
 
 Epizod rozpoczyna się w momencie opuszczenia pizzerii przez kuriera z określoną liczbą zamówień i kończy się po spełnieniu jednego z poniższych warunków:
-\begin{itemize} \item agent dostarczył wszystkie aktywne zamówienia i powrócił do pizzerii, \item poziom energii agenta spadł do zera, \item wszystkie pozostałe zamówienia zostały anulowane przez klientów wskutek przekroczenia maksymalnego czasu oczekiwania, \item została osiągnięta maksymalna liczba kroków dozwolonych w pojedynczym epizodzie. \end{itemize}
+\begin{itemize} 
+\item Na mapie nie ma już żadnych aktywnych zamówień (każde z zamówień na początku epizodu zostało dostarczone bądź część dostarczona a część anulowana) i agent powrócił do pizzerii przed wyczerpaniem energii,
+\item poziom energii agenta spadł do zera, 
+\item wszystkie pozostałe zamówienia zostały anulowane przez klientów wskutek przekroczenia maksymalnego czasu oczekiwania, 
+\item została osiągnięta maksymalna liczba kroków dozwolonych w pojedynczym epizodzie. 
+\end{itemize}
 Pierwszy przypadek traktowany jest jako zakończenie sukcesem. Pozostałe sytuacje oznaczają zakończenie niepowodzeniem lub częściową realizację zadania. Wprowadzenie limitu energii oraz maksymalnej liczby kroków zapobiega powstawaniu bardzo długich epizodów, w których agent porusza się po planszy bez realizacji celu. Jasne zdefiniowanie warunków zakończenia epizodu jest niezbędnym elementem formalizacji problemu RL.
 
-\subsection{Założenia i ograniczenia środowiska} Przyjęto, że środowisko ma postać dwuwymiarowej planszy gridowej o skończonych wymiarach. Agent porusza się wyłącznie pomiędzy sąsiednimi polami mapy, wykonując ruch w jednym z czterech kierunków. Środowisko jest deterministyczne, co oznacza, że wykonanie tej samej akcji w tym samym stanie zawsze prowadzi do tego samego rezultatu. W celu uproszczenia modelu przyjęto, że wszyscy klienci są znani agentowi od początku epizodu, a ich lokalizacja nie zmienia się w trakcie jego trwania. Nie uwzględniono również ruchu innych pojazdów, zmiennych warunków drogowych, pogody ani losowych zdarzeń mogących wpływać na czas przejazdu. Budynki stanowią przeszkody statyczne i nie mogą zostać przekroczone przez agenta. Dodatkowo w środowisku występują dynamiczne przeszkody w postaci bram, które mogą zostać zamknięte po przekroczeniu określonego limitu wykorzystania przejazdu. Zamknięcie bramy obowiązuje wyłącznie do końca bieżącego epizodu. Przyjęto, że każda wykonana akcja powoduje identyczny koszt energetyczny oraz jednakowy przyrost czasu niezależnie od kierunku ruchu. Wartość napiwków zmniejsza się wraz z czasem oczekiwania klientów zgodnie z ustalonymi regułami środowiska. Model środowiska stanowi uproszczoną reprezentację rzeczywistego problemu logistycznego. Celem projektu nie jest wierne odwzorowanie procesu dostawy pizzy, lecz stworzenie środowiska umożliwiającego analizę zachowania agenta RL w zadaniu wymagającym planowania trasy, zarządzania ograniczonymi zasobami oraz przewidywania przyszłych konsekwencji podejmowanych decyzji.
+\subsection{Założenia i ograniczenia środowiska}
+Przyjęto, że środowisko ma postać dwuwymiarowej planszy gridowej o skończonych wymiarach. Agent porusza się z pomocą algorytmu A*, dzięki czemu problem optymalizacji sprowadza się do sekwencyjnego planowania kolejności odwiedzin i zarządzania ograniczonym zasobem energii. Środowisko jest deterministyczne, co oznacza, że wykonanie tej samej akcji w tym samym stanie zawsze prowadzi do tego samego rezultatu. W celu uproszczenia modelu przyjęto, że wszyscy klienci są znani agentowi od początku epizodu, a ich lokalizacja nie zmienia się w trakcie jego trwania. Nie uwzględniono również ruchu innych pojazdów, zmiennych warunków drogowych, pogody ani losowych zdarzeń mogących wpływać na czas przejazdu. Budynki stanowią przeszkody statyczne i nie mogą zostać przekroczone przez agenta. Dodatkowo w środowisku występują dynamiczne przeszkody w postaci bram, które mogą zostać zamknięte po przekroczeniu określonego limitu wykorzystania przejazdu. Zamknięcie bramy obowiązuje wyłącznie do końca bieżącego epizodu. Przyjęto, że każda wykonana akcja powoduje identyczny koszt energetyczny oraz jednakowy przyrost czasu niezależnie od kierunku ruchu. Wartość napiwków zmniejsza się wraz z czasem oczekiwania klientów zgodnie z ustalonymi regułami środowiska. Model środowiska stanowi uproszczoną reprezentację rzeczywistego problemu logistycznego. Celem projektu nie jest wierne odwzorowanie procesu dostawy pizzy, lecz stworzenie środowiska umożliwiającego analizę zachowania agenta RL w zadaniu wymagającym planowania trasy, zarządzania ograniczonymi zasobami oraz przewidywania przyszłych konsekwencji podejmowanych decyzji.
 
 \section{Implementacja}
 
