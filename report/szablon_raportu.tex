@@ -1,6 +1,6 @@
 \documentclass[12pt]{article}
 \input{article_style.tex}
-
+\usepackage{float}
 \title{Raport projektowy\\Uczenie się ze wzmocnieniem}
 \author{Joanna Joniec}
 \date{2026/2027}
@@ -178,17 +178,71 @@ uczenie-sie-ze-wzmocnieniem---PROJEKT/
 \end{itemize}
 
 \subsection{Środowisko}
+Środowisko symulacyjne zostało zaimplementowane w sposób modularny i składa się z trzech współpracujących komponentów:
+\begin{itemize}
+    \item \textbf{Warstwa fizyczna mapy (\texttt{src/environment.py}, klasa \texttt{GridEnvironment})} -- reprezentuje deterministyczną planszę gridową o wymiarach $15 \times 15$. Definiuje stałe współrzędne pizzerii $(7, 7)$, czterech asymetrycznie rozmieszczonych klientów o zróżnicowanej odległości od bazy: $(4, 7)$, $(7, 13)$, $(14, 3)$, $(0, 14)$, regularnej siatki budynków (\texttt{BUILDING\_POSITIONS}) oraz czterech bram na głównych alejach wylotowych wokół pizzerii: $(6, 7)$, $(7, 8)$, $(8, 7)$, $(7, 6)$. Każda brama posiada limit przejść \texttt{GATE\_MAX\_USES = 1}, co oznacza, że po przekroczeniu tego limitu (tj. po drugim wejściu na pole bramy) przejazd zostaje zamknięty do końca epizodu i blokuje ruch analogicznie do budynku.
+    \item \textbf{Warstwa nawigacji (\texttt{src/pathfinding.py}, funkcja \texttt{astar\_search})} -- implementuje algorytm A$^*$ z kolejką priorytetową (\texttt{heapq}) oraz heurystyką Manhattan dla ruchu w czterech kierunkach. Jako zbiór pól zablokowanych otrzymuje sumę budynków oraz aktualnie zamkniętych bram (\texttt{blocked\_cells}), dzięki czemu automatycznie wyznacza najkrótszą dostępną trasę lub zwraca \texttt{None}, gdy cel jest odcięty.
+    \item \textbf{Środowisko decyzyjne (\texttt{src/courier\_env.py}, klasa \texttt{CourierEnv})} -- opakowuje mapę i nawigację w standardowy interfejs biblioteki \textbf{Gymnasium}. Definiuje dyskretną przestrzeń akcji \texttt{Discrete(5)} (akcje $0$--$3$ to wybór odpowiedniego klienta, akcja $4$ to powrót do pizzerii) oraz ciągłą, znormalizowaną do przedziału $[0, 1]$ przestrzeń obserwacji \texttt{Box} o długości 19 elementów (pozycja kuriera, energia, upływający czas, statusy zamówień, aktualne napiwki, stany bram oraz dystanse A$^*$ do wszystkich klientów i pizzerii).
+\end{itemize}
 
-Należy opisać sposób implementacji środowiska, w szczególności funkcje inicjalizacji epizodu oraz wykonania kroku środowiska.
+\paragraph{Inicjalizacja epizodu (\texttt{reset})}
+Metoda \texttt{reset()} przywraca środowisko do stanu początkowego: ustawia kuriera w pizzerii, otwiera wszystkie bramy i zeruje ich liczniki użyć (\texttt{gate\_usage}), ustawia status wszystkich zamówień na aktywny ($0$), odnawia energię do wartości maksymalnej (\texttt{max\_energy = 55}) oraz zeruje liczniki kroków (\texttt{steps} i \texttt{decision\_steps}). Początkowe napiwki klientów są obliczane jako funkcja odległości Manhattan od pizzerii zgodnie ze wzorem: $tip_i = 4{,}0 + 1{,}5 \cdot d_{\mathrm{Manhattan}}(P, C_i)$. Metoda zwraca początkowy wektor obserwacji oraz słownik informacyjny \texttt{info}.
+
+\paragraph{Wykonanie kroku środowiska (\texttt{step})}
+Pojedyncze wywołanie \texttt{step(action)} odpowiada jednej decyzji wysokopoziomowej agenta RL i przebiega następująco:
+\begin{enumerate}
+    \item Środowisko weryfikuje poprawność wybranej akcji. Jeśli wybrano klienta o statusie innym niż aktywny lub algorytm A$^*$ nie znajdzie ścieżki do celu, naliczana jest kara \texttt{-5.0} (\texttt{INVALID\_ACTION\_PENALTY}) bez zmiany pozycji kuriera.
+    \item Dla poprawnego celu wyznaczana jest najkrótsza trasa przez \texttt{astar\_search}, po czym środowisko symuluje przejazd kuriera pole po polu. W każdym kroku trasy zużywana jest $1$ jednostka energii, zwiększany jest licznik czasu, aktualizowane są liczniki bram oraz naliczana jest kara za ruch \texttt{-0.1} (\texttt{STEP\_PENALTY}).
+    \item W każdym kroku przejazdu wywoływana jest funkcja \texttt{\_decay\_tips()}, która obniża napiwek każdego aktywnego zamówienia o \texttt{tip\_decay = 0.25}. Jeśli napiwek spadnie poniżej zera, zamówienie zmienia status na anulowane ($2$), a do nagrody doliczana jest kara \texttt{-10.0} (\texttt{ORDER\_CANCELLATION\_PENALTY}).
+    \item Po dotarciu do aktywnego klienta kurier otrzymuje nagrodę za dostawę \texttt{+20.0} (\texttt{DELIVERY\_REWARD}) powiększoną o aktualną wartość napiwku, a status zamówienia zmienia się na dostarczone ($1$).
+    \item Na końcu sprawdzane są warunki zakończenia epizodu (\texttt{terminated} oraz \texttt{truncated}). W przypadku wyczerpania energii przed ukończeniem trasy naliczana jest kara \texttt{-20.0} (\texttt{ENERGY\_DEPLETION\_PENALTY}). Metoda zwraca krotkę \texttt{(observation, reward, terminated, truncated, info)}.
+\end{enumerate}
 
 \subsection{Agent bazowy}
+Jako punkt odniesienia (\textit{baseline}) do oceny jakości modelu uczenia ze wzmocnieniem zaimplementowano deterministycznego, zachłannego agenta heurystycznego w pliku \\ \texttt{src/baseline\_agent.py} (klasa \texttt{GreedyCourierAgent}). Agent nie uczy się na podstawie doświadczenia, lecz podejmuje decyzje lokalnie optymalne na podstawie aktualnego stanu środowiska.
 
-Należy opisać agenta losowego, heurystycznego albo inny baseline wykorzystany do porównania z agentem uczącym się.
+W każdym kroku decyzyjnym metoda \texttt{select\_action(env)} działa według następującego algorytmu:
+\begin{enumerate}
+    \item Przegląda wszystkich klientów o statusie aktywnym (\texttt{order\_status == 0}).
+    \item Dla każdego aktywnego klienta wyznacza aktualną najkrótszą ścieżkę z bieżącej pozycji kuriera za pomocą algorytmu A$^*$ (\texttt{astar\_search}), uwzględniając budynki oraz aktualnie zamknięte bramy (\texttt{env.grid.blocked\_cells}). Klienci, do których ścieżka nie istnieje (\texttt{None}), są pomijani.
+    \item Dla każdego osiągalnego klienta oblicza wskaźnik opłacalności określający stosunek bieżącego napiwku do długości trasy:
+    \begin{equation}
+        \mathrm{score}_i = \frac{\mathrm{tip}_i}{d_{A^*}(s, C_i) + 1}
+    \end{equation}
+    gdzie $\mathrm{tip}_i$ to aktualna wartość napiwku $i$-tego klienta, a $d_{A^*}(s, C_i)$ to liczba kroków na ścieżce A$^*$ z bieżącej pozycji kuriera do klienta. Dodanie jedynki w mianowniku zapobiega dzieleniu przez zero.
+    \item Wybiera indeks klienta o najwyższej wartości $\mathrm{score}_i$. Jeśli na mapie nie ma już żadnych aktywnych zamówień (lub do żadnego nie da się dojechać), agent zwraca akcję powrotu do pizzerii (\texttt{len(CUSTOMER\_POSITIONS)}).
+\end{enumerate}
 
 \subsection{Agent uczący się}
+Jako agenta uczącego się zastosowano algorytm głębokiego uczenia ze wzmocnieniem \textbf{PPO} (\textit{Proximal Policy Optimization}) z biblioteki \texttt{stable-baselines3}, uruchamiany w skrypcie \texttt{experiments/train\_and\_eval.py}. Wybór metody z rodziny DRL (zamiast klasycznej tablicy Q-table) wynika z faktu, że w wektorze stanu znajdują się wartości ciągłe i znormalizowane (aktualne napiwki, energia, dystanse A$^*$), dla których dyskretyzacja tablicowa prowadziłaby do nadmiernego rozrostu przestrzeni stanów.
 
-Należy opisać zastosowany algorytm RL lub DRL, jego parametry oraz sposób implementacji. W przypadku Q-tab należy opisać reprezentację tablicy wartości. W przypadku DRL należy opisać wejścia modelu, wyjścia modelu, architekturę oraz sposób uczenia.
+\begin{itemize}
+    \item \textbf{Wejścia modelu:} jednowymiarowy wektor obserwacji o długości 19, znormalizowany do przedziału $[0, 1]$ (pozycja kuriera, energia, upływający czas, statusy czterech zamówień, aktualne napiwki, stany czterech bram oraz aktualne dystanse A$^*$ do klientów i do pizzerii).
+    \item \textbf{Wyjścia modelu:} rozkład prawdopodobieństwa nad 5 dyskretnymi akcjami (\texttt{Discrete(5)}): wybór jednego z czterech klientów ($0$--$3$) albo powrót do pizzerii ($4$). Podczas ewaluacji stosowany jest wybór deterministyczny (\texttt{deterministic=True}).
+    \item \textbf{Architektura sieci:} standardowa polityka wielowarstwowego perceptronu \texttt{MlpPolicy} (architektura aktor--krytyk z biblioteki \texttt{stable-baselines3}), która na podstawie wspólnego lub rozdzielonego kodowania wektora stanu estymuje zarówno politykę wyboru akcji, jak i funkcję wartości stanu.
+    \item \textbf{Sposób uczenia:} środowisko \texttt{CourierEnv} zostało opakowane w komponent \texttt{Monitor} w celu rejestrowania nagród oraz długości epizodów do pliku \texttt{monitor.csv}. Model jest trenowany przez \texttt{50\_000} kroków decyzyjnych, zapisywany do pliku \texttt{results/ppo\_courier.zip}, a następnie ewaluowany na 100 epizodach przy użyciu tych samych metryk co agent bazowy (\texttt{mean\_reward}, \texttt{delivery\_rate}, \texttt{return\_rate}, \texttt{mean\_steps}). Na podstawie logów \texttt{Monitor} generowany jest również wykres krzywej uczenia.
+\end{itemize}
 
+Parametry startowe użyte w eksperymencie bazowym zestawiono w tabeli~\ref{tab:ppo-params}.
+
+\begin{table}[H]
+\centering
+\caption{Hiperparametry startowe algorytmu PPO}
+\label{tab:ppo-params}
+\begin{tabular}{ll}
+\hline
+\textbf{Parametr} & \textbf{Wartość} \\
+\hline
+\texttt{policy} & \texttt{MlpPolicy} \\
+\texttt{learning\_rate} & $3 \times 10^{-4}$ \\
+\texttt{gamma} & $0.99$ \\
+\texttt{n\_steps} & $1024$ \\
+\texttt{batch\_size} & $64$ \\
+\texttt{total\_timesteps} & $50\,000$ \\
+\texttt{seed} & $42$ \\
+\hline
+\end{tabular}
+\end{table}
 \section{Plan eksperymentów}
 
 Należy opisać eksperymenty zaplanowane w celu oceny działania agenta.
