@@ -127,19 +127,55 @@ Pierwszy przypadek traktowany jest jako zakończenie sukcesem. Pozostałe sytuac
 Przyjęto, że środowisko ma postać dwuwymiarowej planszy gridowej o skończonych wymiarach. Agent porusza się z pomocą algorytmu A*, dzięki czemu problem optymalizacji sprowadza się do sekwencyjnego planowania kolejności odwiedzin i zarządzania ograniczonym zasobem energii. Środowisko jest deterministyczne, co oznacza, że wykonanie tej samej akcji w tym samym stanie zawsze prowadzi do tego samego rezultatu. W celu uproszczenia modelu przyjęto, że wszyscy klienci są znani agentowi od początku epizodu, a ich lokalizacja nie zmienia się w trakcie jego trwania. Nie uwzględniono również ruchu innych pojazdów, zmiennych warunków drogowych, pogody ani losowych zdarzeń mogących wpływać na czas przejazdu. Budynki stanowią przeszkody statyczne i nie mogą zostać przekroczone przez agenta. Dodatkowo w środowisku występują dynamiczne przeszkody w postaci bram, które mogą zostać zamknięte po przekroczeniu określonego limitu wykorzystania przejazdu. Zamknięcie bramy obowiązuje wyłącznie do końca bieżącego epizodu. Przyjęto, że każda wykonana akcja powoduje identyczny koszt energetyczny oraz jednakowy przyrost czasu niezależnie od kierunku ruchu. Wartość napiwków zmniejsza się wraz z czasem oczekiwania klientów zgodnie z ustalonymi regułami środowiska. Model środowiska stanowi uproszczoną reprezentację rzeczywistego problemu logistycznego. Celem projektu nie jest wierne odwzorowanie procesu dostawy pizzy, lecz stworzenie środowiska umożliwiającego analizę zachowania agenta RL w zadaniu wymagającym planowania trasy, zarządzania ograniczonymi zasobami oraz przewidywania przyszłych konsekwencji podejmowanych decyzji.
 
 \section{Implementacja}
-
 \subsection{Struktura repozytorium}
 
-Należy krótko opisać strukturę repozytorium i najważniejsze pliki projektu.
+Projekt został zorganizowany w modularnej strukturze katalogów, która oddziela logikę środowiska i agentów od skryptów eksperymentalnych, testów jednostkowych, wyników oraz dokumentacji raportu:
+\begin{itemize}
+    \item \texttt{src/} -- główny pakiet Pythona zawierający implementację planszy miejskiej (\texttt{environment.py}), algorytmu wyszukiwania ścieżki A$^*$ (\texttt{pathfinding.py}), środowiska decyzyjnego zgodnego z interfejsem Gymnasium (\texttt{courier\_env.py}), zachłannego agenta bazowego (\texttt{baseline\_agent.py}) oraz narzędzia do wizualizacji mapy w formacie SVG (\texttt{visualize.py}).
+    \item \texttt{experiments/} -- skrypty służące do uruchamiania treningu i ewaluacji modeli; główny plik \texttt{train\_and\_eval.py} odpowiada za porównanie agenta bazowego z algorytmem PPO oraz zapis wykresów i metryk.
+    \item \texttt{tests/} -- zbiór testów jednostkowych (\texttt{test\_environment.py}) weryfikujących poprawność działania środowiska, bram, algorytmu A$^*$, nagród oraz agenta bazowego.
+    \item \texttt{results/} -- katalog wyjściowy przechowujący wygenerowane artefakty: wizualizację planszy (\texttt{grid\_environment.svg}), krzywą uczenia (\texttt{learning\_curve.png}), zapisany model PPO (\texttt{ppo\_courier.zip}) oraz plik JSON z wynikami porównawczymi (\texttt{experiment\_baseline\_vs\_ppo.json}).
+    \item \texttt{report/} -- pliki źródłowe raportu projektowego w systemie \LaTeX{} (\texttt{szablon\_raportu.tex} wraz z plikami stylów i makr).
+\end{itemize}
+Dodatkowo w katalogu głównym znajdują się pliki konfiguracyjne i dokumentacyjne: \texttt{requirements.txt} (lista wymaganych bibliotek), \texttt{pytest.ini} (konfiguracja testów) oraz \texttt{README.md} (opis projektu i instrukcja uruchomienia). 
 
+\paragraph{\textbf{Struktura repozytorium w postaci drzewiastej struktury katalogów:}}
 \begin{verbatim}
-repozytorium/
+uczenie-sie-ze-wzmocnieniem---PROJEKT/
 |-- src/
+|   |-- __init__.py
+|   |-- environment.py       
+|   |-- pathfinding.py
+|   |-- courier_env.py       
+|   |-- baseline_agent.py   
+|   '-- visualize.py         
 |-- experiments/
-|-- report/
+|   '-- train_and_eval.py   
+|-- tests/
+|   '-- test_environment.py 
 |-- results/
-`-- README.md
+|   |-- grid_environment.svg                # podgląd wygenerowanej mapy
+|   |-- learning_curve.png                  # wykres krzywej uczenia agenta PPO
+|   |-- ppo_courier.zip                     # zapisany model PPO
+|   '-- experiment_baseline_vs_ppo.json     # wyniki porównawcze
+|-- report/
+|   |-- szablon_raportu.tex                 # źródło raportu w LaTeX
+|   '-- *.tex
+|-- pytest.ini                              # konfiguracja uruchamiania testów
+|-- requirements.txt       
+'-- README.md                
 \end{verbatim}
+
+\paragraph{Do najważniejszych plików projektu należą:}
+\begin{itemize}
+  \item \textbf{src/environment.py} - warstwa fizyczna mapy miasta o wymiarach 15 × 15. Definiuje stałe współrzędne pizzerii w centrum mapy oraz rozmieszczenie klientów, budynków i bram. Klasa \textit{GridEnvironment} odpowiada za ruch o 1 kratkę, blokowanie kolizji, liczenie przejazdów przez bramy, resetowanie stanu na początku epizodu (reset) oraz prosty podgląd tekstowy.
+  \item \textbf{src/pathfinding.py} - moduł nawigacji zawierający funkcję \textit{astar\_search} realizującą algorytm A* z kolejką priorytetową heapq i heurystyką Manhattan. Wyznacza najkrótszą ścieżkę po 4 kierunkach, automatycznie omijając przekazane zablokowane pola (budynki i zamknięte bramy).
+  \item \textbf{src/courier\_env.py} - realizuje architekturę hierarchiczną: agent RL wybiera jedną z akcji (klient przejazd do kolejnego klienta lub powrót do pizzerii), a środowisko wywołuje astar\_search i symuluje przejazd krok po kroku. Tutaj także realizowane jest zarządzanie energią, spadkiem napiwków, anulowaniem zamówień, naliczaniem nagród/kar oraz warunkami zakończenia epizodu.
+  \item \textbf{src/baseline\_agent.py} - deterministyczny, zachłanny agent bazowy służący jako punkt odniesienia dla agenta RL. W każdym kroku wybiera aktywnego klienta o najwyższym stosunku aktualnego napiwku do dystansu A* powiększonego o 1, a gdy nie ma już dostępnych zleceń, wraca do pizzerii. Zawiera też funkcję evaluate\_baseline liczącą średni zwrot, skuteczność dostaw, odsetek bezpiecznych powrotów oraz średnią liczbę kroków.
+  \item \textbf{src/visualize.py} - skrypt generujący bez zewnętrznych zależności czytelny obrazek SVG  z aktualnym układem planszy, budynków, klientów, pizzerii, kuriera i otwartych/zamkniętych bram.  
+  \item \textbf{experiments/train\_and\_eval.py} - główny skrypt eksperymentalny łączący trening i ewaluację. Najpierw uruchamia agenta bazowego na 100 epizodach i wypisuje jego metryki. Następnie opakowuje środowisko \verb|CourierEnv| w \verb|Monitor| (do zbierania logów z epizodów), trenuje model \textbf{PPO} na \verb|50_000| kroków z zadanymi hiperparametrami i zapisuje go do \verb|ppo_courier.zip|. Na końcu ewaluuje wytrenowany model deterministycznie na 100 epizodach, wyświetla tabelę porównawczą w konsoli, generuje wykres krzywej uczenia (\verb|learning_curve.png|) z pliku \verb|monitor.csv| i zapisuje komplet wyników oraz hiperparametrów do \verb|experiment_baseline_vs_ppo.json|. 
+  \item \textbf{tests/test\_environment.py} - zestaw testów jednostkowych oparty na module \verb|unittest|. Weryfikuje poprawność działania wszystkich kluczowych elementów projektu: rozmieszczenie budynków i punktów na mapie, blokowanie ruchu przez ściany i granice planszy, zamykanie i ponowne otwieranie bram po przekroczeniu limitu użyć, znajdowanie najkrótszej ścieżki przez \verb|astar_search| (w tym brak ścieżki i równy start/cel), logikę \verb|CourierEnv| (spadek napiwków, anulowanie zamówień, wyczerpanie energii, kary za nieaktywne lub zablokowane cele, limit kroków), poprawne kończenie epizodu przez \verb|GreedyCourierAgent| oraz poprawność struktury wygenerowanego pliku SVG. 
+\end{itemize}
 
 \subsection{Środowisko}
 
