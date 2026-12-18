@@ -170,7 +170,7 @@ uczenie-sie-ze-wzmocnieniem---PROJEKT/
 \begin{itemize}
   \item \textbf{src/environment.py} - warstwa fizyczna mapy miasta o wymiarach 15 × 15. Definiuje stałe współrzędne pizzerii w centrum mapy oraz rozmieszczenie klientów, budynków i bram. Klasa \textit{GridEnvironment} odpowiada za ruch o 1 kratkę, blokowanie kolizji, liczenie przejazdów przez bramy, resetowanie stanu na początku epizodu (reset) oraz prosty podgląd tekstowy.
   \item \textbf{src/pathfinding.py} - moduł nawigacji zawierający funkcję \textit{astar\_search} realizującą algorytm A* z kolejką priorytetową heapq i heurystyką Manhattan. Wyznacza najkrótszą ścieżkę po 4 kierunkach, automatycznie omijając przekazane zablokowane pola (budynki i zamknięte bramy).
-  \item \textbf{src/courier\_env.py} - realizuje architekturę hierarchiczną: agent RL wybiera jedną z akcji (klient przejazd do kolejnego klienta lub powrót do pizzerii), a środowisko wywołuje astar\_search i symuluje przejazd krok po kroku. Tutaj także realizowane jest zarządzanie energią, spadkiem napiwków, anulowaniem zamówień, naliczaniem nagród/kar oraz warunkami zakończenia epizodu.
+  \item \textbf{src/courier\_env.py} - realizuje architekturę hierarchiczną: agent RL wybiera jedną z akcji (przejazd do kolejnego klienta lub powrót do pizzerii), a środowisko wywołuje astar\_search i symuluje przejazd krok po kroku. Tutaj także realizowane jest zarządzanie energią, spadkiem napiwków, anulowaniem zamówień, naliczaniem nagród/kar oraz warunkami zakończenia epizodu.
   \item \textbf{src/baseline\_agent.py} - deterministyczny, zachłanny agent bazowy służący jako punkt odniesienia dla agenta RL. W każdym kroku wybiera aktywnego klienta o najwyższym stosunku aktualnego napiwku do dystansu A* powiększonego o 1, a gdy nie ma już dostępnych zleceń, wraca do pizzerii. Zawiera też funkcję evaluate\_baseline liczącą średni zwrot, skuteczność dostaw, odsetek bezpiecznych powrotów oraz średnią liczbę kroków.
   \item \textbf{src/visualize.py} - skrypt generujący bez zewnętrznych zależności czytelny obrazek SVG  z aktualnym układem planszy, budynków, klientów, pizzerii, kuriera i otwartych/zamkniętych bram.  
   \item \textbf{experiments/train\_and\_eval.py} - główny skrypt eksperymentalny łączący trening i ewaluację. Najpierw uruchamia agenta bazowego na 100 epizodach i wypisuje jego metryki. Następnie opakowuje środowisko \verb|CourierEnv| w \verb|Monitor| (do zbierania logów z epizodów), trenuje model \textbf{PPO} na \verb|50_000| kroków z zadanymi hiperparametrami i zapisuje go do \verb|ppo_courier.zip|. Na końcu ewaluuje wytrenowany model deterministycznie na 100 epizodach, wyświetla tabelę porównawczą w konsoli, generuje wykres krzywej uczenia (\verb|learning_curve.png|) z pliku \verb|monitor.csv| i zapisuje komplet wyników oraz hiperparametrów do \verb|experiment_baseline_vs_ppo.json|. 
@@ -243,30 +243,37 @@ Parametry startowe użyte w eksperymencie bazowym zestawiono w tabeli~\ref{tab:p
 \hline
 \end{tabular}
 \end{table}
+
+
 \section{Plan eksperymentów}
+Celem zaplanowanych eksperymentów jest ocena skuteczności hierarchicznego agenta uczącego się (PPO + A$^*$) w porównaniu z deterministyczną heurystyką zachłanną (\texttt{GreedyCourierAgent}), zbadanie wpływu kluczowego parametru planowania długoterminowego ($\gamma$) oraz sprawdzenie, jak dynamiczne przeszkody (zamykające się bramy) wpływają na strategię kuriera.
 
-Należy opisać eksperymenty zaplanowane w celu oceny działania agenta.
+Zestawienie planowanych eksperymentów przedstawiono w tabeli~\ref{tab:exp-plan}.
 
-\begin{center}
-\begin{tabular}{p{0.24\textwidth}p{0.30\textwidth}p{0.30\textwidth}}
-\toprule
-Eksperyment & Co jest zmieniane? & Co jest mierzone? \\
-\midrule
-E1 & Do uzupełnienia & Do uzupełnienia \\
-E2 & Do uzupełnienia & Do uzupełnienia \\
-E3 & Do uzupełnienia & Do uzupełnienia \\
-\bottomrule
+\begin{table}[H]
+\centering
+\caption{Plan eksperymentów badawczych}
+\label{tab:exp-plan}
+\begin{tabular}{p{1.2cm}p{5.8cm}p{5.5cm}}
+\hline
+\textbf{ID} & \textbf{Co jest zmieniane / badane?} & \textbf{Co jest mierzone?} \\
+\hline
+E1 & Porównanie agenta bazowego (\texttt{GreedyCourierAgent}) z wytrenowanym agentem PPO na bazowej mapie deterministycznej ($15 \times 15$, \texttt{max\_energy=55}, \texttt{GATE\_MAX\_USES=1}). & Średni zwrot (\texttt{mean\_reward}), skuteczność dostaw (\texttt{delivery\_rate}), odsetek bezpiecznych powrotów (\texttt{return\_rate}), średnia liczba kroków (\texttt{mean\_steps}). \\
+\hline
+E2 & Wpływ współczynnika dyskontowania $\gamma$ algorytmu PPO na jakość planowania długoterminowego; badane wartości: $\gamma \in \{0{,}80;\; 0{,}95;\; 0{,}99\}$ przy pozostałych hiperparametrach bez zmian. & Średni zwrot, skuteczność dostaw, szybkość zbieżności oraz stabilność krzywej uczenia. \\
+\hline
+E3 & Wpływ dynamicznych bram na skuteczność agentów: porównanie wariantu A (bramy stale otwarte) z wariantem B (bramy zamykające się po przekroczeniu limitu \texttt{GATE\_MAX\_USES=1}). & Średni zwrot, skuteczność dostaw, odsetek bezpiecznych powrotów, średnia liczba kroków (wydłużenie tras objazdowych). \\
+\hline
 \end{tabular}
-\end{center}
+\end{table}
 
-W tej sekcji należy wskazać:
+Szczegółowe założenia metodyczne oraz parametry eksperymentów:
 \begin{itemize}
-    \item liczbę epizodów uczenia,
-    \item liczbę powtórzeń eksperymentu albo uzasadnienie braku powtórzeń,
-    \item parametry uczenia,
-    \item metryki oceny,
-    \item warianty środowiska, map lub funkcji nagrody,
-    \item sposób porównania z agentem bazowym.
+    \item \textbf{Długość uczenia i ewaluacji:} Każdy trening algorytmu PPO będzie trwał \texttt{50\_000} kroków decyzyjnych. Ewaluacja każdego modelu (oraz agenta bazowego) zostanie przeprowadzona w trybie deterministycznym (\texttt{deterministic=True}) na \texttt{100} epizodach testowych w tych samych warunkach środowiskowych.
+    \item \textbf{Liczba powtórzeń:} W celu oceny stabilności uczenia i wyeliminowania wpływu losowości inicjalizacji wag sieci neuronowej planuje się przeprowadzenie po $3$ niezależne powtórzenia każdego eksperymentu z różnymi ziarnami generatora liczb losowych (\texttt{seed} $\in \{42, 123, 999\}$), a wyniki zostaną uśrednione.
+    \item \textbf{Parametry uczenia:} W eksperymencie bazowym (E1) i teście bram (E3) stosowane są parametry startowe zestawione w tabeli~\ref{tab:ppo-params} (\texttt{learning\_rate} $= 3 \times 10^{-4}$, \texttt{gamma} $= 0{,}99$, \texttt{n\_steps} $= 1024$, \texttt{batch\_size} $= 64$). W eksperymencie E2 zmianie ulega wyłącznie wartość $\gamma$.
+    \item \textbf{Metryki oceny:} Skuteczność rozwiązań będzie mierzona za pomocą czterech głównych metryk: średniej nagrody łącznej w epizodzie (\texttt{mean\_reward}), odsetka dostarczonych zamówień spośród wszystkich czterech (\texttt{delivery\_rate}), odsetka epizodów zakończonych bezpiecznym powrotem do pizzerii przed wyczerpaniem energii (\texttt{return\_rate}) oraz średniej długości trasy w krokach na planszy (\texttt{mean\_steps}).
+    \item \textbf{Sposób prezentacji wyników i porównania:} W kolejnym etapie projektu wyniki zostaną przedstawione w postaci tabel porównawczych (baseline vs PPO dla E1, E2, E3) oraz wykresów krzywych uczenia (\texttt{learning\_curve.png}), obrazujących zmianę średniej nagrody epizodu w funkcji liczby kroków treningowych.
 \end{itemize}
 
 \section{Wyniki}
@@ -322,13 +329,19 @@ Należy również wskazać, jak odtworzyć eksperymenty oraz gdzie zapisywane s�
 W tej sekcji należy obowiązkowo opisać wykorzystanie narzędzi sztucznej inteligencji. Jeżeli student nie korzystał z takich narzędzi, należy wpisać jednoznaczną informację, że nie korzystano ze wsparcia AI.
 
 \begin{center}
-\begin{tabular}{p{0.13\textwidth}p{0.19\textwidth}p{0.21\textwidth}p{0.27\textwidth}}
-\toprule
-Data & Narzędzie/model & Cel użycia & Transkrypt / link / zakres \\
-\midrule
-Do uzupełnienia & Do uzupełnienia & Do uzupełnienia & Do uzupełnienia \\
-Do uzupełnienia & Do uzupełnienia & Do uzupełnienia & Do uzupełnienia \\
-\bottomrule
+\begin{tabular}{|p{0.13\textwidth}|p{0.19\textwidth}|p{0.21\textwidth}|p{0.27\textwidth}|}\hline
+
+Data & Narzędzie/model & Cel użycia & Transkrypt / link / zakres \\\hline
+
+9 i 12 listopada 2026& Gemini & Pomoc w wymyśleniu tematu projektu & \url{https://share.gemini.google/iXUVAiAhHIxz}\\\hline
+15, 17 i 18 grudnia 2026& Gemini& Redagowanie raportu, pomoc przy tworzeniu kodu& \url{https://share.gemini.google/JnnisTgN0B2i}\\\hline
+ 26 listopada, 13, 18 grudnia& Copilot& Pomoc w rozplanowaniu pracy nad projektem&\url{https://drive.google.com/file/d/1bHxZjgwmBRMOG6mURO74fKx0nvnM6Rhw/view?usp=drive_link}\\\hline
+ 12-15 listopad 2026& Copilot& Pomoc w opracowaniu wstępnych założeń projektu&\url{https://drive.google.com/file/d/1n-kOcqkTvUf6ytnuRMpfBSZh_6J8Q_MA/view?usp=drive_link}\\\hline
+
+ 29 listopada 2026& Copilot& Zrozumienia algorytmu A*&\url{https://drive.google.com/file/d/1K2PuRn98vQmRi-5ETAIFQs1C7w0OKhDY/view?usp=sharing}\\ \hline
+ 13, 14 grudnia 2026& GitHub Copilot& Pomoc w kodowaniu&\url{https://gist.github.com/JoAsha2004/fb1acb8924273d897809f996057c61dd}\\\hline
+ 13, 14 grudnia 2026& VS Code Copilot& Pomoc w kodowaniu&\url{https://drive.google.com/file/d/1rfYmVHdrddYDgPpMMt8-3k0HX-2ojWzk/view?usp=sharing}\\\hline
+ 14 grudnia 2026& VS Code Copilot& Pomoc w kodowaniu&\url{https://drive.google.com/file/d/1jWHC5Vs25D6BtDKRa5fWu6j7AbGY87wr/view?usp=sharing}\\\hline
 \end{tabular}
 \end{center}
 
